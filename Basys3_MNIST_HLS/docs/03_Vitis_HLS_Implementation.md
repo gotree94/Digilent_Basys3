@@ -1,6 +1,6 @@
 ﻿# 03. Vitis HLS 구현 상세
 
-이 문서는 `hls/src/mnist_mlp.cpp`의 구조와 Vitis HLS 2022.2 설정을説明합니다.
+이 문서는 `hls/src/mnist_mlp.cpp`의 구조와 Vitis HLS 2022.2 설정을 설명합니다.
 
 ## 1. Top function
 
