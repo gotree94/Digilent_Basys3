@@ -442,6 +442,15 @@ GPIO와 UART 블록의 인터페이스 옆 **+** 를 눌러 펼친 뒤 선을 �
 #define UART_BASE  0x40600000U
 #define SEG_BASE   0x44A00000U
 
+/* Address Editor 기준: axi_gpio_0 = Dual(sw in / led out), axi_gpio_1 = btn in */
+#define GPIO0_BASE  0x40000000U   /* axi_gpio_0: ch1=SW(16bit in), ch2=LED(16bit out) */
+#define GPIO1_BASE  0x40010000U   /* axi_gpio_1: ch1=BTN(4bit in)               */
+#define UART_BASE   0x40600000U
+#define SEG_BASE    0x44A00000U
+
+#define GPIO_DATA   0x0           /* ch1 DATA */
+#define GPIO2_DATA  0x8           /* ch2 DATA (LED) */
+
 #define GPIO_DATA   0x0
 #define GPIO_DATA2  0x8
 #define UART_RX     0x0
@@ -466,8 +475,9 @@ int main(void)
     xil_printf("keys: m=mode, +=up, -=down, r=reset\r\n");
 
     while (1) {
-        uint32_t sw   = Xil_In32(IN_BASE + GPIO_DATA)  & 0xFFFF;
-        uint32_t btn  = Xil_In32(IN_BASE + GPIO_DATA2) & 0xF;
+        uint32_t sw   = Xil_In32(GPIO0_BASE + GPIO_DATA)  & 0xFFFF;  /* SW  ← 0x40000000 */
+        uint32_t btn  = Xil_In32(GPIO1_BASE + GPIO_DATA)  & 0xF;     /* BTN ← 0x40010000 */
+
         uint32_t edge = btn & ~prev_btn;      /* 눌리는 순간 */
         prev_btn = btn;
 
@@ -491,6 +501,7 @@ int main(void)
 
         Xil_Out32(LED_BASE + GPIO_DATA, sw);
         Xil_Out32(SEG_BASE + SEG_DATA, value);
+        Xil_Out32(GPIO0_BASE + GPIO2_DATA, sw);                       /* LED → 0x40000008 */
         /* 카운터 모드는 맨 왼쪽 자리 점을 켬 */
         Xil_Out32(SEG_BASE + SEG_CTRL, counter_mode ? 0x8F : 0x0F);
 
@@ -502,6 +513,7 @@ int main(void)
         usleep(20000);                        /* 디바운스 겸 폴링 주기 */
     }
 }
+
 ```
 
 ### 6.4 실행
