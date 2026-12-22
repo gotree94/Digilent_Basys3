@@ -139,8 +139,60 @@ exit
 
 실행:
 ```bat
+cd C:\Users\Administrator\Desktop\Basys3_MNIST_HLS\hls
 vitis_hls -f run_hls.tcl
 ```
+
+### 8-1. 실행 시 가장 먼저 만나는 함정: `run_hls.tcl`의 UTF-8 BOM
+
+현재 패키지의 `run_hls.tcl`은 UTF-8 **BOM(`EF BB BF`)** 을 포함하고 있습니다. Vitis HLS 2022.2의 Tcl 인터프리터는 BOM을 명령어로 읽어 `hls/vitis_hls.log`에 아래 오류를 남기고 **1.5초 만에 종료**합니다 (C sim/합성 자체는 시작도 안 함).
+
+```text
+invalid command name "癤¿#"
+    while executing
+"癤¿# Vitis HLS 2022.2 Tcl script for MNIST MLP (784-32-10) inference IP"
+    (file "run_hls.tcl" line 1)
+```
+
+**해결:** `run_hls.tcl`을 **UTF-8 without BOM** 으로 다시 저장합니다.
+
+- 메모장: `파일 > 다른 이름으로 저장` → 인코딩 **UTF-8** (Windows 11의 "UTF-8"은 BOM 없음; "UTF-8 with BOM" 선택 금지)
+- VS Code: 우측 하단 인코딩 → **Save with Encoding > UTF-8** (UTF-8 with BOM 아님)
+- PowerShell로 확인/제거:
+  ```powershell
+  $p = '.\run_hls.tcl'
+  $b = [System.IO.File]::ReadAllBytes($p)
+  if ($b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) {
+      [System.IO.File]::WriteAllBytes($p, $b[3..($b.Length-1)])
+  }
+  ```
+- 다시 실행 후 `vitis_hls.log`에서 `csim_design` → `csynth_design` → `export_design` 순으로 진행되는지 확인합니다.
+
+### 8-2. Export 결과 위치 (`./ip_export` vs `export.zip`)
+
+`export_design -format ip_catalog -output ./ip_export`는 **폴더** `hls/ip_export/` 에 IP 카탈로그를 생성합니다. `-output ./ip_export.zip` 처럼 `.zip`으로 끝내거나 HLS GUI의 **Export RTL → Export as Zip** 을 선택하면 zip 패키지가 만들어집니다.
+
+현재 이 프로젝트에 실제로 존재하는 export 산출물은 **`vivado/export.zip`** 입니다. 안에는 Vivado가 IP로 인식하는 데 필요한 다음 항목이 들어 있습니다.
+
+```text
+component.xml                              ← IP 정의 (vlnv: xilinx.com:hls:mnist_mlp:1.0)
+hdl/verilog/mnist_mlp.v                    ← 합성된 Top RTL
+hdl/verilog/mnist_mlp_CTRL_s_axi.v         ← AXI-Lite 제어/결과 레지스터
+hdl/verilog/*.dat                          ← W1_Q / B1_Q ROM 초기화 데이터
+drivers/mnist_mlp_v1_0/src/xmnist_mlp_hw.h ← 레지스터 주소 매크로
+xgui/mnist_mlp_v1_0.tcl                    ← Vivado IP 파라미터 GUI
+```
+
+**Vivado IP Repository에는 zip을 직접 등록할 수 없으므로, 이 zip을 먼저 압축 해제한 뒤 그 폴더를 등록합니다.** 자세한 절차는 `docs/04_Vivado_Integration_Guide.md` 6장을 참고하세요.
+
+생성된 `xmnist_mlp_hw.h`의 `s_axi_CTRL` 레지스터 맵(펌웨어 작성 시 사용):
+
+| 오프셋 | 이름 | 설명 |
+|---|---|---|
+| `0x00` | `XMNIST_MLP_CTRL_ADDR_AP_CTRL` | bit0 `ap_start`, bit1 `ap_done`, bit2 `ap_idle` |
+| `0x10` | `XMNIST_MLP_CTRL_ADDR_PRED_R_DATA` | 예측 숫자(0~9) |
+| `0x14` | `XMNIST_MLP_CTRL_ADDR_PRED_R_CTRL` | bit0 `pred_r_ap_vld` |
+| `0x40~0x7F` | `XMNIST_MLP_CTRL_ADDR_SCORES_BASE` | 10개 클래스 logits (int32 × 10) |
 
 ## 9. Synthesis 결과 확인 포인트
 

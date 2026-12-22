@@ -4,12 +4,42 @@
 
 ## 1. 스크립트 구성
 
-| 파일 | 역할 |
-|---|---|
-| `train_mlp.py` | MNIST 다운로드 → 784-32-10 MLP 학습 → `model_float.npz` 저장 |
-| `quantize_export.py` | float 가중치를 INT8로 양자화 → HLS 헤더 생성 |
-| `gen_hls_scale.py` | HLS 재양자화에 필요한 Q24 계수 생성 |
-| `data/` | MNIST gz 파일, 테스트 샘플 npy 파일 |
+| 파일 | 성격 | 입력 | 출력(생성물) |
+|---|---|---|---|
+| `train_mlp.py` | **[소스]** 직접 실행 | `python/data/*.gz` | `model_float.npz`, `data/x_test_100.npy`, `data/y_test_100.npy` |
+| `quantize_export.py` | **[소스]** 직접 실행 | `model_float.npz`, `x_test_100.npy` | `hls/src/weights_int8.h`, `hls/tb/test_samples.h`, `quant_meta.json` |
+| `gen_hls_scale.py` | **[소스]** 직접 실행 | `quant_meta.json` | `hls/src/weights_scale.h` (`A1_INV_Q24`) |
+| `data/*.gz`, `*.npy` | **[생성]** 스크립트 산출물 | — | 학습/검증 데이터 |
+
+### 1-1. "미리 만들어진 파일"이란 정확히 무엇인가요?
+
+패키지에 동봉된 `model_float.npz`, `quant_meta.json`, `hls/src/weights_int8.h`, `hls/src/weights_scale.h`, `hls/tb/test_samples.h`는 **배포자가 위 3개 스크립트를 미리 돌려서 생성해 둔 결과물**입니다. 즉 "건드리면 안 되는 원본"이 아니라 **재생성 가능한 파이프라인 산출물**입니다.
+
+```text
+[소스] train_mlp.py  ──▶  model_float.npz  (새로 생성함)
+                                │
+[소스] quantize_export.py ──────┴──▶ weights_int8.h / test_samples.h / quant_meta.json
+                                          │
+[소스] gen_hls_scale.py ──────────────────┴──▶ weights_scale.h (A1_INV_Q24)
+                                                    │
+                                    [고정 소스] mnist_mlp.h/.cpp 가 #include
+                                                    │
+                                       vitis_hls → export_design → vivado/export.zip
+```
+
+| 파일 | 소유자 | 재학습 시 어떻게 하나요? |
+|---|---|---|
+| `python/train_mlp.py`, `quantize_export.py`, `gen_hls_scale.py` | 고정 소스 | 그대로 둠 (필요 시 epochs 등만 수정) |
+| `hls/src/mnist_mlp.h`, `mnist_mlp.cpp`, `hls/tb/tb_mnist_mlp.cpp` | **고정 소스** | **수정하지 않음.** `#include "weights_int8.h"` 로 생성 헤더를 읽어 들임 |
+| `model_float.npz`, `quant_meta.json`, `weights_int8.h`, `weights_scale.h`, `test_samples.h` | **생성 산출물** | 위 3단계를 **순서대로 다시 실행**하면 전부 갱신됨 |
+
+**지금 상태 점검:** `model_float.npz`를 새로 생성하셨다면, 이어서 `quantize_export.py` → `gen_hls_scale.py`까지 실행됐는지 **타임스탬프**로 확인하세요.
+
+```bat
+dir python\model_float.npz python\quant_meta.json hls\src\weights_int8.h hls\src\weights_scale.h
+```
+
+`model_float.npz`만 새 시간이고 `weights_int8.h`가 예전 시간이라면, HLS는 **새 모델이 아니라 예전 가중치**를 합성하게 됩니다. 이때는 ②③만 다시 돌리면 됩니다(①을 다시 돌릴 필요는 없습니다). 현재 패키지는 09:45:28 → 09:45:47 → 09:45:54 순으로 모두 새 모델 기준으로 맞춰져 있습니다.
 
 ## 2. train_mlp.py 상세
 
@@ -140,7 +170,7 @@ C 시뮬레이션에서 사용할 실제 MNIST 샘플 5개입니다.
   "quant_accuracy_subset_100": 0.96,
   "sW1": 0.001414...,
   "sW2": 0.0043...,
-  "sA1": 5560.0866,
+  "sA1": 5562.03937007874,
   "input_scale": 255.0
 }
 ```
@@ -153,9 +183,9 @@ HLS에서 부동소수점 나눗셈을 피하기 위해 Q24 고정소수점 계�
 A1_INV_Q24 = round(2^24 / A1_SCALE)
 ```
 
-생성 결과:
+현재 `quant_meta.json`의 `sA1 = 5562.03937007874` 기준 생성 결과:
 ```c
-#define A1_INV_Q24 3017
+#define A1_INV_Q24 3016  /* round(2^24 / A1_SCALE) */
 ```
 
 HLS 재양자화는 다음과 같이 동작합니다.
@@ -168,12 +198,16 @@ scaled = (x * A1_INV_Q24 + (1<<23)) >> 24;
 
 ## 6. 재학습/재양자화 시 주의사항
 
-1. `train_mlp.py` 실행 → 새 `model_float.npz`
-2. `quantize_export.py` 실행 → 새 `weights_int8.h`, `test_samples.h`
-3. `gen_hls_scale.py` 실행 → 새 `weights_scale.h`
-4. HLS 프로젝트를 반드시 reset/rebuild (`open_project -reset`)
+가중치/스케일은 **C 코드가 아니라 헤더(`#include`)로 컴파일 시점에 박히므로**, 아래 전 체인을 순서대로 다시 거쳐야 보드의 새 모델이 반영됩니다.
 
-가중치나 스케일이 바뀌었는데 HLS IP를 재합성하지 않으면 이전 모델이 그대로 합성되므로 주의해야 합니다.
+1. `train_mlp.py` 실행 → 새 `model_float.npz`, `x_test_100.npy`, `y_test_100.npy`
+2. `quantize_export.py` 실행 → 새 `hls/src/weights_int8.h`, `hls/tb/test_samples.h`, `quant_meta.json`
+3. `gen_hls_scale.py` 실행 → 새 `hls/src/weights_scale.h`
+4. Vitis HLS 프로젝트 reset/rebuild (`open_project -reset` → `csim_design` → `csynth_design`) → `export_design` 로 **새 IP 재export**
+5. Vivado: IP Repository **갱신/재등록** (`update_ip_catalog -rebuild`, 기존 BD의 `mnist_mlp` Upgrade 또는 제거 후 재배치) → Generate Bitstream → Export Hardware
+6. Vitis: `mb_app` Clean/Build → Program Device → Launch
+
+> 가중치만 바뀌고 HLS IP를 재합성하지 않으면 **이전 모델 RTL이 그대로 비트스트림에 남습니다.** 반대로 `model_float.npz`만 새로 만들고 `quantize_export.py`를 안 돌리면 HLS는 예전 `weights_int8.h`를 읽습니다.
 
 ## 7. 정확도를 올리고 싶다면
 
