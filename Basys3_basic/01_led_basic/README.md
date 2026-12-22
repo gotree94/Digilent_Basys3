@@ -20,7 +20,7 @@
 ## 소스 파일
 - `src/led_basic.v` : LED 고정 패턴 출력 모듈
 
-```
+```verilog
 `timescale 1ns / 1ps
 // ============================================================
 // Basys3 Basic Example 01: LED Basic Output
@@ -41,7 +41,7 @@ endmodule
 
 - `constr/basys3_01_led_basic.xdc` : LED 핀 제약 파일
 
-```
+```xdc
 ## Basys3 LED Basic Constraints (Example 01)
 ## Only LED pins are used in this example.
 
@@ -70,7 +70,7 @@ set_property CFGBVS VCCO [current_design]
 
 - `sim/tb_led_basic.v` : 출력 패턴 확인용 테스트벤치
 
-```
+```verilog
 `timescale 1ns / 1ps
 // Testbench for Example 01: LED Basic Output
 // Pure combinational module, so we just check the constant outputs.
