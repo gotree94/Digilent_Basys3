@@ -21,7 +21,7 @@ Basys3는 Xilinx Artix-7(XC7A35T) 기반의 소형 FPGA 보드입니다. Zynq처
 MNIST는 28×28 흑백 이미지(784픽셀)를 0~9로 분류하는 문제입니다. CNN이 더 높은 정확도를 내지만, Basys3에서는 다음 이유로 MLP가 적합합니다.
 
 - 연산이 행렬곱 + ReLU + argmax로 단순
-- 가중치 저장 구조가平坦(flat array)이라 BRAM 매핑이 쉬움
+- 가중치 저장 구조가평탄(flat array)이라 BRAM 매핑이 쉬움
 - 라인 버퍼/패딩/풀링 등 CNN 특유의 복잡한 메모리 접근이 없음
 - HLS 파이프라인 설계와 정량화 효과를 배우기 좋음
 
