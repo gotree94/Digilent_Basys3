@@ -720,10 +720,9 @@ puts "DONE: $here/system.xsa"
 
 ```verilog
 `timescale 1ns / 1ps
-// Custom AXI4-Lite GPIO replacement for Xilinx AXI GPIO IP
+// Custom AXI4-Lite GPIO replacement for Xilinx AXI GPIO IP (no MUX)
 //  0x00 GPIO_DATA : [15:0] R/W data
 //  0x04 GPIO_TRI  : [15:0] R/W direction (1 = input/Hi-Z, 0 = output)
-//  0x08 MUX_SEL   : [0]    R/W mux select (0 = led_in, 1 = user_gpio output)
 module user_gpio #(
     parameter integer C_S_AXI_DATA_WIDTH = 32,
     parameter integer C_S_AXI_ADDR_WIDTH = 16,
@@ -759,19 +758,12 @@ module user_gpio #(
     output reg                                 s_axi_rvalid,
     input  wire                                s_axi_rready,
 
-    // Existing LED/Signal path (e.g. from sevenseg or other IP)
-    input  wire [GPIO_WIDTH-1:0]               led_in,
-    // Final muxed output (replaces external MUX if desired)
-    output wire [GPIO_WIDTH-1:0]               led_out,
-    // Optional direct debug/monitoring ports
+    // GPIO ports
     output wire [GPIO_WIDTH-1:0]               gpio_o,
-    output wire                                mux_sel_o,
-    // Optional bidirectional pad interface (if using tri-state pins directly)
     inout  wire [GPIO_WIDTH-1:0]               gpio_io
 );
     reg [GPIO_WIDTH-1:0] gpio_data_reg;
     reg [GPIO_WIDTH-1:0] gpio_tri_reg;
-    reg                  mux_sel_reg;
 
     // ---------------- AXI4-Lite Write Channel ----------------
     wire wr_en = s_axi_awvalid & s_axi_wvalid & ~s_axi_bvalid;
@@ -784,7 +776,6 @@ module user_gpio #(
         if (!s_axi_aresetn) begin
             gpio_data_reg <= {GPIO_WIDTH{1'b0}};
             gpio_tri_reg  <= {GPIO_WIDTH{1'b0}}; // 기본 출력 모드
-            mux_sel_reg   <= 1'b0;               // 기본 led_in 선택
             s_axi_bvalid  <= 1'b0;
         end else begin
             if (wr_en) begin
@@ -792,27 +783,17 @@ module user_gpio #(
                 case (s_axi_awaddr[3:2])
                     2'd0: begin // 0x00 GPIO_DATA
                         for (b_idx = 0; b_idx < (C_S_AXI_DATA_WIDTH/8); b_idx = b_idx + 1) begin
-                            if (s_axi_wstrb[b_idx]) begin
-                                if ((b_idx*8) < GPIO_WIDTH) begin
-                                    gpio_data_reg[(b_idx*8) +: 8] <=
-                                        s_axi_wdata[(b_idx*8) +: 8];
-                                end
+                            if (s_axi_wstrb[b_idx] && ((b_idx*8) < GPIO_WIDTH)) begin
+                                gpio_data_reg[(b_idx*8) +: 8] <= s_axi_wdata[(b_idx*8) +: 8];
                             end
                         end
                     end
                     2'd1: begin // 0x04 GPIO_TRI
                         for (b_idx = 0; b_idx < (C_S_AXI_DATA_WIDTH/8); b_idx = b_idx + 1) begin
-                            if (s_axi_wstrb[b_idx]) begin
-                                if ((b_idx*8) < GPIO_WIDTH) begin
-                                    gpio_tri_reg[(b_idx*8) +: 8] <=
-                                        s_axi_wdata[(b_idx*8) +: 8];
-                                end
+                            if (s_axi_wstrb[b_idx] && ((b_idx*8) < GPIO_WIDTH)) begin
+                                gpio_tri_reg[(b_idx*8) +: 8] <= s_axi_wdata[(b_idx*8) +: 8];
                             end
                         end
-                    end
-                    2'd2: begin // 0x08 MUX_SEL
-                        if (s_axi_wstrb[0])
-                            mux_sel_reg <= s_axi_wdata[0];
                     end
                     default: ;
                 endcase
@@ -835,7 +816,6 @@ module user_gpio #(
             case (s_axi_araddr[3:2])
                 2'd0:    s_axi_rdata <= {{(C_S_AXI_DATA_WIDTH-GPIO_WIDTH){1'b0}}, gpio_data_reg};
                 2'd1:    s_axi_rdata <= {{(C_S_AXI_DATA_WIDTH-GPIO_WIDTH){1'b0}}, gpio_tri_reg};
-                2'd2:    s_axi_rdata <= {{(C_S_AXI_DATA_WIDTH-1){1'b0}}, mux_sel_reg};
                 default: s_axi_rdata <= {C_S_AXI_DATA_WIDTH{1'b0}};
             endcase
         end else if (s_axi_rready) begin
@@ -843,15 +823,13 @@ module user_gpio #(
         end
     end
 
-    // ---------------- GPIO & MUX Logic ----------------
-    assign gpio_o    = gpio_data_reg;
-    assign mux_sel_o = mux_sel_reg;
-    assign led_out   = mux_sel_reg ? gpio_data_reg : led_in;
+    // ---------------- GPIO Output & Tri-State ----------------
+    assign gpio_o = gpio_data_reg;
 
     genvar i;
     generate
         for (i = 0; i < GPIO_WIDTH; i = i + 1) begin : gen_tri
-            assign gpio_io[i] = gpio_tri_reg[i] ? 1'bz : led_out[i];
+            assign gpio_io[i] = gpio_tri_reg[i] ? 1'bz : gpio_data_reg[i];
         end
     endgenerate
 endmodule
