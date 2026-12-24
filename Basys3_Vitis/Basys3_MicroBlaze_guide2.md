@@ -714,3 +714,111 @@ puts "DONE: $here/system.xsa"
 ```
 
 > 재실행 대비 `reset_run`을 넣었고, `rst_0/ext_reset`의 `POLARITY ACTIVE_HIGH`와 `C_EXT_RESET_HIGH=1`을 명시했습니다(4.3절 참고).
+
+
+## USER GPIO
+
+```verilog
+`timescale 1ns / 1ps
+// AXI4-Lite 4-digit 7-segment controller + 1-pin GPIO MUX (Basys3, active-low)
+//  0x0 DATA     : [15:0] 4 hex digits
+//  0x4 CTRL     : [3:0] digit enable, [7:4] decimal point on
+//  0x8 GPIO_CFG : [0] gpio_val (1-bit GPIO), [1] S (0: 7-seg, 1: GPIO/override)
+module usr_gpio #(
+    parameter integer C_S_AXI_DATA_WIDTH = 32,
+    parameter integer C_S_AXI_ADDR_WIDTH = 16
+)(
+    (* X_INTERFACE_INFO = "xilinx.com:signal:clock:1.0 s_axi_aclk CLK" *)
+    (* X_INTERFACE_PARAMETER = "ASSOCIATED_BUSIF s_axi, ASSOCIATED_RESET s_axi_aresetn" *)
+    input  wire                            s_axi_aclk,
+    (* X_INTERFACE_INFO = "xilinx.com:signal:reset:1.0 s_axi_aresetn RST" *)
+    (* X_INTERFACE_PARAMETER = "POLARITY ACTIVE_LOW" *)
+    input  wire                            s_axi_aresetn,
+
+    input  wire [C_S_AXI_ADDR_WIDTH-1:0]   s_axi_awaddr,
+    input  wire                            s_axi_awvalid,
+    output wire                            s_axi_awready,
+    input  wire [C_S_AXI_DATA_WIDTH-1:0]   s_axi_wdata,
+    input  wire [C_S_AXI_DATA_WIDTH/8-1:0] s_axi_wstrb,
+    input  wire                            s_axi_wvalid,
+    output wire                            s_axi_wready,
+    output wire [1:0]                      s_axi_bresp,
+    output reg                             s_axi_bvalid,
+    input  wire                            s_axi_bready,
+    input  wire [C_S_AXI_ADDR_WIDTH-1:0]   s_axi_araddr,
+    input  wire                            s_axi_arvalid,
+    output wire                            s_axi_arready,
+    output reg  [C_S_AXI_DATA_WIDTH-1:0]   s_axi_rdata,
+    output wire [1:0]                      s_axi_rresp,
+    output reg                             s_axi_rvalid,
+    input  wire                            s_axi_rready,
+
+    output wire                            gpio_pin, // 1-bit GPIO 제어 핀
+    output wire                            mux_sel_o// 외부 확인/제어용 S 신호
+);
+    reg [15:0] data_reg;
+    reg [7:0]  ctrl_reg;
+    reg [1:0]  gpio_reg; // [0]: gpio_val, [1]: S (mux select)
+
+    // ---------------- write channel ----------------
+    wire wr_en = s_axi_awvalid & s_axi_wvalid & ~s_axi_bvalid;
+    assign s_axi_awready = wr_en;
+    assign s_axi_wready  = wr_en;
+    assign s_axi_bresp   = 2'b00;
+
+    always @(posedge s_axi_aclk) begin
+        if (!s_axi_aresetn) begin
+            data_reg     <= 16'h0000;
+            ctrl_reg     <= 8'h0F;
+            gpio_reg     <= 2'b00;
+            s_axi_bvalid <= 1'b0;
+        end else begin
+            if (wr_en) begin
+                s_axi_bvalid <= 1'b1;
+                case (s_axi_awaddr[3:2])
+                    2'd0: begin
+                        if (s_axi_wstrb[0]) data_reg[7:0]  <= s_axi_wdata[7:0];
+                        if (s_axi_wstrb[1]) data_reg[15:8] <= s_axi_wdata[15:8];
+                    end
+                    2'd1: if (s_axi_wstrb[0]) ctrl_reg <= s_axi_wdata[7:0];
+                    2'd2: if (s_axi_wstrb[0]) gpio_reg <= s_axi_wdata[1:0];
+                    default: ;
+                endcase
+            end else if (s_axi_bready) begin
+                s_axi_bvalid <= 1'b0;
+            end
+        end
+    end
+
+    // ---------------- read channel ----------------
+    assign s_axi_arready = ~s_axi_rvalid;
+    assign s_axi_rresp   = 2'b00;
+
+    always @(posedge s_axi_aclk) begin
+        if (!s_axi_aresetn) begin
+            s_axi_rvalid <= 1'b0;
+            s_axi_rdata  <= 0;
+        end else if (s_axi_arvalid && !s_axi_rvalid) begin
+            s_axi_rvalid <= 1'b1;
+            case (s_axi_araddr[3:2])
+                2'd0:    s_axi_rdata <= {16'd0, data_reg};
+                2'd1:    s_axi_rdata <= {24'd0, ctrl_reg};
+                2'd2:    s_axi_rdata <= {30'd0, gpio_reg};
+                default: s_axi_rdata <= 0;
+            endcase
+        end else if (s_axi_rready) begin
+            s_axi_rvalid <= 1'b0;
+        end
+    end
+
+    // ---------------- 1-pin GPIO & S MUX ----------------
+    wire S = gpio_reg[1];
+    assign gpio_pin  = gpio_reg[0];
+    assign mux_sel_o = S;
+
+
+endmodule
+```
+
+
+
