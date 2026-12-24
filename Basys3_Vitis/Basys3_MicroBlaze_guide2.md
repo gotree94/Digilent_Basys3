@@ -720,75 +720,100 @@ puts "DONE: $here/system.xsa"
 
 ```verilog
 `timescale 1ns / 1ps
-// AXI4-Lite 16-bit GPIO + MUX select controller
-//  0x0 DATA     : [15:0] reserved/data_reg (4 hex digits)
-//  0x4 CTRL     : [7:0]  reserved/ctrl_reg
-//  0x8 GPIO_CFG : [15:0] gpio_val (16-bit GPIO)
-//  0xC MUX_CFG  : [0]    S (0: existing path, 1: gpio_pin)
-module usr_gpio #(
+// Custom AXI4-Lite GPIO replacement for Xilinx AXI GPIO IP
+//  0x00 GPIO_DATA : [15:0] R/W data
+//  0x04 GPIO_TRI  : [15:0] R/W direction (1 = input/Hi-Z, 0 = output)
+//  0x08 MUX_SEL   : [0]    R/W mux select (0 = led_in, 1 = user_gpio output)
+module user_gpio #(
     parameter integer C_S_AXI_DATA_WIDTH = 32,
-    parameter integer C_S_AXI_ADDR_WIDTH = 16
+    parameter integer C_S_AXI_ADDR_WIDTH = 16,
+    parameter integer GPIO_WIDTH         = 16
 )(
     (* X_INTERFACE_INFO = "xilinx.com:signal:clock:1.0 s_axi_aclk CLK" *)
     (* X_INTERFACE_PARAMETER = "ASSOCIATED_BUSIF s_axi, ASSOCIATED_RESET s_axi_aresetn" *)
-    input  wire                            s_axi_aclk,
+    input  wire                                s_axi_aclk,
     (* X_INTERFACE_INFO = "xilinx.com:signal:reset:1.0 s_axi_aresetn RST" *)
     (* X_INTERFACE_PARAMETER = "POLARITY ACTIVE_LOW" *)
-    input  wire                            s_axi_aresetn,
+    input  wire                                s_axi_aresetn,
 
-    input  wire [C_S_AXI_ADDR_WIDTH-1:0]   s_axi_awaddr,
-    input  wire                            s_axi_awvalid,
-    output wire                            s_axi_awready,
-    input  wire [C_S_AXI_DATA_WIDTH-1:0]   s_axi_wdata,
-    input  wire [C_S_AXI_DATA_WIDTH/8-1:0] s_axi_wstrb,
-    input  wire                            s_axi_wvalid,
-    output wire                            s_axi_wready,
-    output wire [1:0]                      s_axi_bresp,
-    output reg                             s_axi_bvalid,
-    input  wire                            s_axi_bready,
-    input  wire [C_S_AXI_ADDR_WIDTH-1:0]   s_axi_araddr,
-    input  wire                            s_axi_arvalid,
-    output wire                            s_axi_arready,
-    output reg  [C_S_AXI_DATA_WIDTH-1:0]   s_axi_rdata,
-    output wire [1:0]                      s_axi_rresp,
-    output reg                             s_axi_rvalid,
-    input  wire                            s_axi_rready,
+    // AXI4-Lite Write Address
+    input  wire [C_S_AXI_ADDR_WIDTH-1:0]       s_axi_awaddr,
+    input  wire                                s_axi_awvalid,
+    output wire                                s_axi_awready,
+    // AXI4-Lite Write Data
+    input  wire [C_S_AXI_DATA_WIDTH-1:0]       s_axi_wdata,
+    input  wire [C_S_AXI_DATA_WIDTH/8-1:0]     s_axi_wstrb,
+    input  wire                                s_axi_wvalid,
+    output wire                                s_axi_wready,
+    // AXI4-Lite Write Response
+    output wire [1:0]                          s_axi_bresp,
+    output reg                                 s_axi_bvalid,
+    input  wire                                s_axi_bready,
+    // AXI4-Lite Read Address
+    input  wire [C_S_AXI_ADDR_WIDTH-1:0]       s_axi_araddr,
+    input  wire                                s_axi_arvalid,
+    output wire                                s_axi_arready,
+    // AXI4-Lite Read Data
+    output reg  [C_S_AXI_DATA_WIDTH-1:0]       s_axi_rdata,
+    output wire [1:0]                          s_axi_rresp,
+    output reg                                 s_axi_rvalid,
+    input  wire                                s_axi_rready,
 
-    output wire [15:0]                     gpio_pin,  // 16-bit GPIO 제어 핀
-    output wire                            mux_sel_o  // 외부 16-bit MUX 선택 신호 S
+    // Existing LED/Signal path (e.g. from sevenseg or other IP)
+    input  wire [GPIO_WIDTH-1:0]               led_in,
+    // Final muxed output (replaces external MUX if desired)
+    output wire [GPIO_WIDTH-1:0]               led_out,
+    // Optional direct debug/monitoring ports
+    output wire [GPIO_WIDTH-1:0]               gpio_o,
+    output wire                                mux_sel_o,
+    // Optional bidirectional pad interface (if using tri-state pins directly)
+    inout  wire [GPIO_WIDTH-1:0]               gpio_io
 );
-    reg [15:0] data_reg;
-    reg [7:0]  ctrl_reg;
-    reg [15:0] gpio_reg; // [15:0]: 16-bit gpio_val
-    reg        mux_reg;  // [0]: S (mux select)
+    reg [GPIO_WIDTH-1:0] gpio_data_reg;
+    reg [GPIO_WIDTH-1:0] gpio_tri_reg;
+    reg                  mux_sel_reg;
 
-    // ---------------- write channel ----------------
+    // ---------------- AXI4-Lite Write Channel ----------------
     wire wr_en = s_axi_awvalid & s_axi_wvalid & ~s_axi_bvalid;
     assign s_axi_awready = wr_en;
     assign s_axi_wready  = wr_en;
-    assign s_axi_bresp   = 2'b00;
+    assign s_axi_bresp   = 2'b00; // OKAY
 
+    integer b_idx;
     always @(posedge s_axi_aclk) begin
         if (!s_axi_aresetn) begin
-            data_reg     <= 16'h0000;
-            ctrl_reg     <= 8'h0F;
-            gpio_reg     <= 16'h0000;
-            mux_reg      <= 1'b0;
-            s_axi_bvalid <= 1'b0;
+            gpio_data_reg <= {GPIO_WIDTH{1'b0}};
+            gpio_tri_reg  <= {GPIO_WIDTH{1'b0}}; // 기본 출력 모드
+            mux_sel_reg   <= 1'b0;               // 기본 led_in 선택
+            s_axi_bvalid  <= 1'b0;
         end else begin
             if (wr_en) begin
                 s_axi_bvalid <= 1'b1;
                 case (s_axi_awaddr[3:2])
-                    2'd0: begin
-                        if (s_axi_wstrb[0]) data_reg[7:0]  <= s_axi_wdata[7:0];
-                        if (s_axi_wstrb[1]) data_reg[15:8] <= s_axi_wdata[15:8];
+                    2'd0: begin // 0x00 GPIO_DATA
+                        for (b_idx = 0; b_idx < (C_S_AXI_DATA_WIDTH/8); b_idx = b_idx + 1) begin
+                            if (s_axi_wstrb[b_idx]) begin
+                                if ((b_idx*8) < GPIO_WIDTH) begin
+                                    gpio_data_reg[(b_idx*8) +: 8] <=
+                                        s_axi_wdata[(b_idx*8) +: 8];
+                                end
+                            end
+                        end
                     end
-                    2'd1: if (s_axi_wstrb[0]) ctrl_reg <= s_axi_wdata[7:0];
-                    2'd2: begin
-                        if (s_axi_wstrb[0]) gpio_reg[7:0]  <= s_axi_wdata[7:0];
-                        if (s_axi_wstrb[1]) gpio_reg[15:8] <= s_axi_wdata[15:8];
+                    2'd1: begin // 0x04 GPIO_TRI
+                        for (b_idx = 0; b_idx < (C_S_AXI_DATA_WIDTH/8); b_idx = b_idx + 1) begin
+                            if (s_axi_wstrb[b_idx]) begin
+                                if ((b_idx*8) < GPIO_WIDTH) begin
+                                    gpio_tri_reg[(b_idx*8) +: 8] <=
+                                        s_axi_wdata[(b_idx*8) +: 8];
+                                end
+                            end
+                        end
                     end
-                    2'd3: if (s_axi_wstrb[0]) mux_reg <= s_axi_wdata[0];
+                    2'd2: begin // 0x08 MUX_SEL
+                        if (s_axi_wstrb[0])
+                            mux_sel_reg <= s_axi_wdata[0];
+                    end
                     default: ;
                 endcase
             end else if (s_axi_bready) begin
@@ -797,48 +822,38 @@ module usr_gpio #(
         end
     end
 
-    // ---------------- read channel ----------------
+    // ---------------- AXI4-Lite Read Channel ----------------
     assign s_axi_arready = ~s_axi_rvalid;
-    assign s_axi_rresp   = 2'b00;
+    assign s_axi_rresp   = 2'b00; // OKAY
 
     always @(posedge s_axi_aclk) begin
         if (!s_axi_aresetn) begin
             s_axi_rvalid <= 1'b0;
-            s_axi_rdata  <= 0;
+            s_axi_rdata  <= {C_S_AXI_DATA_WIDTH{1'b0}};
         end else if (s_axi_arvalid && !s_axi_rvalid) begin
             s_axi_rvalid <= 1'b1;
             case (s_axi_araddr[3:2])
-                2'd0:    s_axi_rdata <= {16'd0, data_reg};
-                2'd1:    s_axi_rdata <= {24'd0, ctrl_reg};
-                2'd2:    s_axi_rdata <= {16'd0, gpio_reg};
-                2'd3:    s_axi_rdata <= {31'd0, mux_reg};
-                default: s_axi_rdata <= 0;
+                2'd0:    s_axi_rdata <= {{(C_S_AXI_DATA_WIDTH-GPIO_WIDTH){1'b0}}, gpio_data_reg};
+                2'd1:    s_axi_rdata <= {{(C_S_AXI_DATA_WIDTH-GPIO_WIDTH){1'b0}}, gpio_tri_reg};
+                2'd2:    s_axi_rdata <= {{(C_S_AXI_DATA_WIDTH-1){1'b0}}, mux_sel_reg};
+                default: s_axi_rdata <= {C_S_AXI_DATA_WIDTH{1'b0}};
             endcase
         end else if (s_axi_rready) begin
             s_axi_rvalid <= 1'b0;
         end
     end
 
-    // ---------------- 16-bit GPIO & S MUX ----------------
-    assign gpio_pin  = gpio_reg;
-    assign mux_sel_o = mux_reg;
-endmodule
-```
+    // ---------------- GPIO & MUX Logic ----------------
+    assign gpio_o    = gpio_data_reg;
+    assign mux_sel_o = mux_sel_reg;
+    assign led_out   = mux_sel_reg ? gpio_data_reg : led_in;
 
-```verilog
-`timescale 1ns / 1ps
-
-module mux2 #(
-    parameter WIDTH = 16
-)(
-    input  wire [WIDTH-1:0] a,
-    input  wire [WIDTH-1:0] b,
-    input  wire             s,
-    output wire [WIDTH-1:0] c
-);
-
-    assign c = s ? b : a;
-
+    genvar i;
+    generate
+        for (i = 0; i < GPIO_WIDTH; i = i + 1) begin : gen_tri
+            assign gpio_io[i] = gpio_tri_reg[i] ? 1'bz : led_out[i];
+        end
+    endgenerate
 endmodule
 ```
 
