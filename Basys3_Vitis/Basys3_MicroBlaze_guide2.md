@@ -184,6 +184,14 @@ module axi_sevenseg #(
 endmodule
 ```
 
+
+![](axi_sevenseg.png)
+
+![](axi_write.png)
+
+![](axi_read.png)
+
+
 ### 4.2 basys3.xdc
 
 ```tcl
