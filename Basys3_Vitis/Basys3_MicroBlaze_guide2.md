@@ -820,5 +820,19 @@ module usr_gpio #(
 endmodule
 ```
 
+```verilog
+`timescale 1ns / 1ps
+
+module mux2(
+    input a,
+    input b,
+    input s,
+    output c
+    );
+
+assign c = s ? b : a;
+
+endmodule
+```
 
 
