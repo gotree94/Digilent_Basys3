@@ -720,10 +720,11 @@ puts "DONE: $here/system.xsa"
 
 ```verilog
 `timescale 1ns / 1ps
-// AXI4-Lite 4-digit 7-segment controller + 1-pin GPIO MUX (Basys3, active-low)
-//  0x0 DATA     : [15:0] 4 hex digits
-//  0x4 CTRL     : [3:0] digit enable, [7:4] decimal point on
-//  0x8 GPIO_CFG : [0] gpio_val (1-bit GPIO), [1] S (0: 7-seg, 1: GPIO/override)
+// AXI4-Lite 16-bit GPIO + MUX select controller
+//  0x0 DATA     : [15:0] reserved/data_reg (4 hex digits)
+//  0x4 CTRL     : [7:0]  reserved/ctrl_reg
+//  0x8 GPIO_CFG : [15:0] gpio_val (16-bit GPIO)
+//  0xC MUX_CFG  : [0]    S (0: existing path, 1: gpio_pin)
 module usr_gpio #(
     parameter integer C_S_AXI_DATA_WIDTH = 32,
     parameter integer C_S_AXI_ADDR_WIDTH = 16
@@ -753,12 +754,13 @@ module usr_gpio #(
     output reg                             s_axi_rvalid,
     input  wire                            s_axi_rready,
 
-    output wire                            gpio_pin, // 1-bit GPIO 제어 핀
-    output wire                            mux_sel_o// 외부 확인/제어용 S 신호
+    output wire [15:0]                     gpio_pin,  // 16-bit GPIO 제어 핀
+    output wire                            mux_sel_o  // 외부 16-bit MUX 선택 신호 S
 );
     reg [15:0] data_reg;
     reg [7:0]  ctrl_reg;
-    reg [1:0]  gpio_reg; // [0]: gpio_val, [1]: S (mux select)
+    reg [15:0] gpio_reg; // [15:0]: 16-bit gpio_val
+    reg        mux_reg;  // [0]: S (mux select)
 
     // ---------------- write channel ----------------
     wire wr_en = s_axi_awvalid & s_axi_wvalid & ~s_axi_bvalid;
@@ -770,7 +772,8 @@ module usr_gpio #(
         if (!s_axi_aresetn) begin
             data_reg     <= 16'h0000;
             ctrl_reg     <= 8'h0F;
-            gpio_reg     <= 2'b00;
+            gpio_reg     <= 16'h0000;
+            mux_reg      <= 1'b0;
             s_axi_bvalid <= 1'b0;
         end else begin
             if (wr_en) begin
@@ -781,7 +784,11 @@ module usr_gpio #(
                         if (s_axi_wstrb[1]) data_reg[15:8] <= s_axi_wdata[15:8];
                     end
                     2'd1: if (s_axi_wstrb[0]) ctrl_reg <= s_axi_wdata[7:0];
-                    2'd2: if (s_axi_wstrb[0]) gpio_reg <= s_axi_wdata[1:0];
+                    2'd2: begin
+                        if (s_axi_wstrb[0]) gpio_reg[7:0]  <= s_axi_wdata[7:0];
+                        if (s_axi_wstrb[1]) gpio_reg[15:8] <= s_axi_wdata[15:8];
+                    end
+                    2'd3: if (s_axi_wstrb[0]) mux_reg <= s_axi_wdata[0];
                     default: ;
                 endcase
             end else if (s_axi_bready) begin
@@ -803,7 +810,8 @@ module usr_gpio #(
             case (s_axi_araddr[3:2])
                 2'd0:    s_axi_rdata <= {16'd0, data_reg};
                 2'd1:    s_axi_rdata <= {24'd0, ctrl_reg};
-                2'd2:    s_axi_rdata <= {30'd0, gpio_reg};
+                2'd2:    s_axi_rdata <= {16'd0, gpio_reg};
+                2'd3:    s_axi_rdata <= {31'd0, mux_reg};
                 default: s_axi_rdata <= 0;
             endcase
         end else if (s_axi_rready) begin
@@ -811,26 +819,25 @@ module usr_gpio #(
         end
     end
 
-    // ---------------- 1-pin GPIO & S MUX ----------------
-    wire S = gpio_reg[1];
-    assign gpio_pin  = gpio_reg[0];
-    assign mux_sel_o = S;
-
-
+    // ---------------- 16-bit GPIO & S MUX ----------------
+    assign gpio_pin  = gpio_reg;
+    assign mux_sel_o = mux_reg;
 endmodule
 ```
 
 ```verilog
 `timescale 1ns / 1ps
 
-module mux2(
-    input a,
-    input b,
-    input s,
-    output c
-    );
+module mux2 #(
+    parameter WIDTH = 16
+)(
+    input  wire [WIDTH-1:0] a,
+    input  wire [WIDTH-1:0] b,
+    input  wire             s,
+    output wire [WIDTH-1:0] c
+);
 
-assign c = s ? b : a;
+    assign c = s ? b : a;
 
 endmodule
 ```
