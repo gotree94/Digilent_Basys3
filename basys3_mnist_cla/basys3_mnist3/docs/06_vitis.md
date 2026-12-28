@@ -40,8 +40,10 @@ Address Editor 의 주소가 다르면 `SEG_BASE` 를 고치세요.
 3. 앱 우클릭 → **Run As → Launch Hardware**
 4. 시리얼 터미널(115200 8N1)에서 `MNIST ready` 확인
 5. **터미널을 닫습니다.** COM 포트는 한 프로그램만 열 수 있습니다.
-6. PC 에서:
+6. **Anaconda Prompt** 에서 프로젝트 폴더로 이동한 뒤:
 
+       conda activate mnist
+       cd python
        python 05_uart_send.py COM5 --index 0 --count 10
 
 예상 형식: `[0] 정답=7 보드 응답: sw=7 sw_cyc=...`
@@ -62,4 +64,4 @@ Address Editor 의 주소가 다르면 `SEG_BASE` 를 고치세요.
 - `send` : 헤더 2바이트 + 픽셀 784바이트 전송 후 한 줄 응답 수신
 - `show` : 보낸 영상을 문자로 표시해 눈으로 확인
 
-직접 쓴 글씨: `python 05_uart_send.py COM5 --image my_digit.png`
+직접 쓴 글씨(`mnist` 환경의 `python` 폴더에서): `python 05_uart_send.py COM5 --image my_digit.png`

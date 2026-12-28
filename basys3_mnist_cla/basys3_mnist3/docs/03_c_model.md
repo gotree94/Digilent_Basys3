@@ -6,7 +6,7 @@ TFLite 는 라이브러리 내부에서 계산하므로 HLS 로 옮길 수 없�
 그 코드를 PC, MicroBlaze, HLS 에서 그대로 쓸 수 있습니다.
 
 ## 2. 실행
-gcc 가 필요합니다(Windows 는 MSYS2/MinGW 등을 설치하고 PATH 에 추가, 또는 WSL 사용).
+gcc 가 필요합니다. Windows + Anaconda 는 `conda activate mnist` 후 `python` 폴더에서 실행합니다(02_python.md 참고).
 
     python 04_verify.py
 

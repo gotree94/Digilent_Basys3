@@ -44,6 +44,8 @@
 - GPIO 의 `GPIO` → Make External → 인터페이스 이름 **led** (핀: led_tri_o[15:0])
 
 ## 5. 마무리
+7세그먼트를 사용하면 **6절을 먼저** 진행한 뒤 이 순서를 따릅니다.
+
 1. **Address Editor** : 모든 주변장치에 주소가 있는지 확인
 2. **Validate Design (F6)**
 3. Sources 에서 system.bd 우클릭 → **Create HDL Wrapper**

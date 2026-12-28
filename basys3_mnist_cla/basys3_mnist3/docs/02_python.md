@@ -12,14 +12,20 @@
 
 모든 명령은 `python` 폴더에서 실행합니다.
 
-## 1. 환경 준비 (Windows PowerShell 기준)
-    cd basys3_mnist\python
-    python -m venv .venv
-    .venv\Scripts\Activate.ps1          # Linux: source .venv/bin/activate
-    pip install -r requirements.txt
+## 1. 환경 준비 (Anaconda Prompt)
+시작 메뉴에서 **Anaconda Prompt** 를 열고 프로젝트 폴더(`environment.yml` 이 있는 곳)로 이동합니다.
+아래 경로는 예시이므로 압축을 푼 위치로 바꾸세요.
 
-가상환경(venv)을 쓰면 다른 프로젝트의 TensorFlow 버전과 섞이지 않습니다.
-첫 실행 때 MNIST 를 내려받으므로 인터넷이 필요합니다.
+    cd /d C:\Users\user\Downloads\basys3_mnist2\basys3_mnist2
+    conda env create -f environment.yml      # 처음 한 번
+    conda activate mnist                     # 창을 열 때마다
+    gcc --version
+    cd python
+
+- 프롬프트 앞이 `(base)` 에서 `(mnist)` 로 바뀌면 됩니다.
+- `environment.yml` 이 Python 3.11, gcc, 필요한 패키지를 함께 설치합니다.
+- 별도 환경을 쓰면 base 의 패키지 버전과 섞이지 않습니다.
+- 첫 실행 때 MNIST 를 내려받으므로 인터넷이 필요합니다.
 
 ## 2. 학습 : `python 01_train.py`
 | 코드 | 이유 |
@@ -62,8 +68,12 @@
 
 ## 6. C 모델 검증 : `python 04_verify.py`
 03 에서 만든 가중치로 C 코드를 빌드해 실행하고, TFLite 출력과 비교합니다.
-**gcc 가 필요합니다.** PowerShell 에서 `gcc --version` 이 동작하는지 먼저 확인하세요.
-(Windows 는 MSYS2 의 MinGW-w64 gcc 를 설치하고 `bin` 폴더를 PATH 에 추가합니다.)
+**gcc 가 필요합니다.** `(mnist)` 환경에서 `gcc --version` 이 동작하는지 먼저 확인하세요.
+`FileNotFoundError: [WinError 2]` 는 gcc 를 찾지 못했다는 뜻입니다.
+
+    conda activate mnist
+    conda install -c conda-forge m2w64-gcc
+    gcc --version
 
 ### 처리 순서
     load_test_q()  → test_q.bin ──→ mnist_pc(.exe) ──→ c_out.bin ─┐

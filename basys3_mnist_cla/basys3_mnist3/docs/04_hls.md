@@ -26,7 +26,7 @@
 7. **Run C/RTL Cosimulation** : 생성된 RTL 을 같은 테스트벤치로 검증. `Pass` 확인
 8. **Export RTL** : Format `Vivado IP (.zip)`. 결과는 `solution1/impl/ip`
 
-명령줄로 하려면 프로젝트 최상위에서 `vitis_hls -f vivado/run_hls.tcl` (IP 위치: `build/hls_mnist/solution1/impl/ip`)
+명령줄로 하려면 **Vitis HLS 2022.2 Command Prompt** 를 열고 프로젝트 최상위 폴더에서 `vitis_hls -f vivado\run_hls.tcl` (IP 위치: `build/hls_mnist/solution1/impl/ip`)
 
 ### 주의: HLS 에 넣지 않는 파일
 `main_mb.c`(Vitis 용), `main_pc.c`(PC 검증용)는 추가하지 않습니다.
