@@ -71,3 +71,210 @@
 
 GPIO 를 여러 개 쓰는 경우, `main_mb.c` 는 **`axi_gpio_0` 를 16비트 LED** 로 가정합니다.
 스위치·버튼용 GPIO 를 쓰면 그 핀도 XDC 에 있어야 하며, BTNC 를 리셋과 버튼 입력에 동시에 지정하면 안 됩니다.
+
+
+### axi_sevenseg.v
+
+```verilog
+`timescale 1ns / 1ps
+// AXI4-Lite 4-digit 7-segment controller (Basys3, active-low)
+//  0x0 DATA : [15:0] 4 hex digits
+//  0x4 CTRL : [3:0] digit enable, [7:4] decimal point on
+module axi_sevenseg #(
+    parameter integer C_S_AXI_DATA_WIDTH = 32,
+    parameter integer C_S_AXI_ADDR_WIDTH = 16
+)(
+    (* X_INTERFACE_INFO = "xilinx.com:signal:clock:1.0 s_axi_aclk CLK" *)
+    (* X_INTERFACE_PARAMETER = "ASSOCIATED_BUSIF s_axi, ASSOCIATED_RESET s_axi_aresetn" *)
+    input  wire                            s_axi_aclk,
+    (* X_INTERFACE_INFO = "xilinx.com:signal:reset:1.0 s_axi_aresetn RST" *)
+    (* X_INTERFACE_PARAMETER = "POLARITY ACTIVE_LOW" *)
+    input  wire                            s_axi_aresetn,
+
+    input  wire [C_S_AXI_ADDR_WIDTH-1:0]   s_axi_awaddr,
+    input  wire                            s_axi_awvalid,
+    output wire                            s_axi_awready,
+    input  wire [C_S_AXI_DATA_WIDTH-1:0]   s_axi_wdata,
+    input  wire [C_S_AXI_DATA_WIDTH/8-1:0] s_axi_wstrb,
+    input  wire                            s_axi_wvalid,
+    output wire                            s_axi_wready,
+    output wire [1:0]                      s_axi_bresp,
+    output reg                             s_axi_bvalid,
+    input  wire                            s_axi_bready,
+    input  wire [C_S_AXI_ADDR_WIDTH-1:0]   s_axi_araddr,
+    input  wire                            s_axi_arvalid,
+    output wire                            s_axi_arready,
+    output reg  [C_S_AXI_DATA_WIDTH-1:0]   s_axi_rdata,
+    output wire [1:0]                      s_axi_rresp,
+    output reg                             s_axi_rvalid,
+    input  wire                            s_axi_rready,
+
+    output reg  [6:0]                      seg,   // seg[0]=a ... seg[6]=g
+    output reg  [3:0]                      an,
+    output reg                             dp
+);
+    reg [15:0] data_reg;
+    reg [7:0]  ctrl_reg;
+
+    // ---------------- write channel ----------------
+    wire wr_en = s_axi_awvalid & s_axi_wvalid & ~s_axi_bvalid;
+    assign s_axi_awready = wr_en;
+    assign s_axi_wready  = wr_en;
+    assign s_axi_bresp   = 2'b00;
+
+    always @(posedge s_axi_aclk) begin
+        if (!s_axi_aresetn) begin
+            data_reg     <= 16'h0000;
+            ctrl_reg     <= 8'h0F;
+            s_axi_bvalid <= 1'b0;
+        end else begin
+            if (wr_en) begin
+                s_axi_bvalid <= 1'b1;
+                case (s_axi_awaddr[3:2])
+                    2'd0: begin
+                        if (s_axi_wstrb[0]) data_reg[7:0]  <= s_axi_wdata[7:0];
+                        if (s_axi_wstrb[1]) data_reg[15:8] <= s_axi_wdata[15:8];
+                    end
+                    2'd1: if (s_axi_wstrb[0]) ctrl_reg <= s_axi_wdata[7:0];
+                    default: ;
+                endcase
+            end else if (s_axi_bready) begin
+                s_axi_bvalid <= 1'b0;
+            end
+        end
+    end
+
+    // ---------------- read channel ----------------
+    assign s_axi_arready = ~s_axi_rvalid;
+    assign s_axi_rresp   = 2'b00;
+
+    always @(posedge s_axi_aclk) begin
+        if (!s_axi_aresetn) begin
+            s_axi_rvalid <= 1'b0;
+            s_axi_rdata  <= 0;
+        end else if (s_axi_arvalid && !s_axi_rvalid) begin
+            s_axi_rvalid <= 1'b1;
+            case (s_axi_araddr[3:2])
+                2'd0:    s_axi_rdata <= {16'd0, data_reg};
+                2'd1:    s_axi_rdata <= {24'd0, ctrl_reg};
+                default: s_axi_rdata <= 0;
+            endcase
+        end else if (s_axi_rready) begin
+            s_axi_rvalid <= 1'b0;
+        end
+    end
+
+    // ---------------- display scan ----------------
+    reg [17:0] scan_cnt = 0;
+    always @(posedge s_axi_aclk) scan_cnt <= scan_cnt + 1'b1;
+    wire [1:0] sel = scan_cnt[17:16];
+
+    reg [3:0] nib;
+    always @* begin
+        case (sel)
+            2'd0:    nib = data_reg[3:0];
+            2'd1:    nib = data_reg[7:4];
+            2'd2:    nib = data_reg[11:8];
+            default: nib = data_reg[15:12];
+        endcase
+    end
+
+    always @(posedge s_axi_aclk) begin
+        an <= ~((4'b0001 << sel) & ctrl_reg[3:0]);
+        dp <= ~ctrl_reg[4 + sel];
+        case (nib)                 // gfedcba, 0 = on
+            4'h0: seg <= 7'b1000000;
+            4'h1: seg <= 7'b1111001;
+            4'h2: seg <= 7'b0100100;
+            4'h3: seg <= 7'b0110000;
+            4'h4: seg <= 7'b0011001;
+            4'h5: seg <= 7'b0010010;
+            4'h6: seg <= 7'b0000010;
+            4'h7: seg <= 7'b1111000;
+            4'h8: seg <= 7'b0000000;
+            4'h9: seg <= 7'b0010000;
+            4'hA: seg <= 7'b0001000;
+            4'hB: seg <= 7'b0000011;
+            4'hC: seg <= 7'b1000110;
+            4'hD: seg <= 7'b0100001;
+            4'hE: seg <= 7'b0000110;
+            default: seg <= 7'b0001110;
+        endcase
+    end
+endmodule
+```
+
+### basys3.xdc
+
+```tcl
+## Clock 100MHz
+set_property -dict {PACKAGE_PIN W5   IOSTANDARD LVCMOS33} [get_ports {clk}]
+create_clock -period 10.000 -name sys_clk -waveform {0.000 5.000} [get_ports clk]
+
+## Reset (BTNC)
+set_property -dict {PACKAGE_PIN U18  IOSTANDARD LVCMOS33} [get_ports {reset}]
+
+## Buttons: btn[0]=U, [1]=L, [2]=R, [3]=D
+set_property -dict {PACKAGE_PIN T18  IOSTANDARD LVCMOS33} [get_ports {btn[0]}]
+set_property -dict {PACKAGE_PIN W19  IOSTANDARD LVCMOS33} [get_ports {btn[1]}]
+set_property -dict {PACKAGE_PIN T17  IOSTANDARD LVCMOS33} [get_ports {btn[2]}]
+set_property -dict {PACKAGE_PIN U17  IOSTANDARD LVCMOS33} [get_ports {btn[3]}]
+
+## Switches
+set_property -dict {PACKAGE_PIN V17  IOSTANDARD LVCMOS33} [get_ports {sw[0]}]
+set_property -dict {PACKAGE_PIN V16  IOSTANDARD LVCMOS33} [get_ports {sw[1]}]
+set_property -dict {PACKAGE_PIN W16  IOSTANDARD LVCMOS33} [get_ports {sw[2]}]
+set_property -dict {PACKAGE_PIN W17  IOSTANDARD LVCMOS33} [get_ports {sw[3]}]
+set_property -dict {PACKAGE_PIN W15  IOSTANDARD LVCMOS33} [get_ports {sw[4]}]
+set_property -dict {PACKAGE_PIN V15  IOSTANDARD LVCMOS33} [get_ports {sw[5]}]
+set_property -dict {PACKAGE_PIN W14  IOSTANDARD LVCMOS33} [get_ports {sw[6]}]
+set_property -dict {PACKAGE_PIN W13  IOSTANDARD LVCMOS33} [get_ports {sw[7]}]
+set_property -dict {PACKAGE_PIN V2   IOSTANDARD LVCMOS33} [get_ports {sw[8]}]
+set_property -dict {PACKAGE_PIN T3   IOSTANDARD LVCMOS33} [get_ports {sw[9]}]
+set_property -dict {PACKAGE_PIN T2   IOSTANDARD LVCMOS33} [get_ports {sw[10]}]
+set_property -dict {PACKAGE_PIN R3   IOSTANDARD LVCMOS33} [get_ports {sw[11]}]
+set_property -dict {PACKAGE_PIN W2   IOSTANDARD LVCMOS33} [get_ports {sw[12]}]
+set_property -dict {PACKAGE_PIN U1   IOSTANDARD LVCMOS33} [get_ports {sw[13]}]
+set_property -dict {PACKAGE_PIN T1   IOSTANDARD LVCMOS33} [get_ports {sw[14]}]
+set_property -dict {PACKAGE_PIN R2   IOSTANDARD LVCMOS33} [get_ports {sw[15]}]
+
+## LEDs
+set_property -dict {PACKAGE_PIN U16  IOSTANDARD LVCMOS33} [get_ports {led[0]}]
+set_property -dict {PACKAGE_PIN E19  IOSTANDARD LVCMOS33} [get_ports {led[1]}]
+set_property -dict {PACKAGE_PIN U19  IOSTANDARD LVCMOS33} [get_ports {led[2]}]
+set_property -dict {PACKAGE_PIN V19  IOSTANDARD LVCMOS33} [get_ports {led[3]}]
+set_property -dict {PACKAGE_PIN W18  IOSTANDARD LVCMOS33} [get_ports {led[4]}]
+set_property -dict {PACKAGE_PIN U15  IOSTANDARD LVCMOS33} [get_ports {led[5]}]
+set_property -dict {PACKAGE_PIN U14  IOSTANDARD LVCMOS33} [get_ports {led[6]}]
+set_property -dict {PACKAGE_PIN V14  IOSTANDARD LVCMOS33} [get_ports {led[7]}]
+set_property -dict {PACKAGE_PIN V13  IOSTANDARD LVCMOS33} [get_ports {led[8]}]
+set_property -dict {PACKAGE_PIN V3   IOSTANDARD LVCMOS33} [get_ports {led[9]}]
+set_property -dict {PACKAGE_PIN W3   IOSTANDARD LVCMOS33} [get_ports {led[10]}]
+set_property -dict {PACKAGE_PIN U3   IOSTANDARD LVCMOS33} [get_ports {led[11]}]
+set_property -dict {PACKAGE_PIN P3   IOSTANDARD LVCMOS33} [get_ports {led[12]}]
+set_property -dict {PACKAGE_PIN N3   IOSTANDARD LVCMOS33} [get_ports {led[13]}]
+set_property -dict {PACKAGE_PIN P1   IOSTANDARD LVCMOS33} [get_ports {led[14]}]
+set_property -dict {PACKAGE_PIN L1   IOSTANDARD LVCMOS33} [get_ports {led[15]}]
+
+## 7-Segment
+set_property -dict {PACKAGE_PIN W7   IOSTANDARD LVCMOS33} [get_ports {seg[0]}]
+set_property -dict {PACKAGE_PIN W6   IOSTANDARD LVCMOS33} [get_ports {seg[1]}]
+set_property -dict {PACKAGE_PIN U8   IOSTANDARD LVCMOS33} [get_ports {seg[2]}]
+set_property -dict {PACKAGE_PIN V8   IOSTANDARD LVCMOS33} [get_ports {seg[3]}]
+set_property -dict {PACKAGE_PIN U5   IOSTANDARD LVCMOS33} [get_ports {seg[4]}]
+set_property -dict {PACKAGE_PIN V5   IOSTANDARD LVCMOS33} [get_ports {seg[5]}]
+set_property -dict {PACKAGE_PIN U7   IOSTANDARD LVCMOS33} [get_ports {seg[6]}]
+set_property -dict {PACKAGE_PIN V7   IOSTANDARD LVCMOS33} [get_ports {dp}]
+set_property -dict {PACKAGE_PIN U2   IOSTANDARD LVCMOS33} [get_ports {an[0]}]
+set_property -dict {PACKAGE_PIN U4   IOSTANDARD LVCMOS33} [get_ports {an[1]}]
+set_property -dict {PACKAGE_PIN V4   IOSTANDARD LVCMOS33} [get_ports {an[2]}]
+set_property -dict {PACKAGE_PIN W4   IOSTANDARD LVCMOS33} [get_ports {an[3]}]
+
+## USB-UART
+set_property -dict {PACKAGE_PIN B18  IOSTANDARD LVCMOS33} [get_ports {uart_rxd}]
+set_property -dict {PACKAGE_PIN A18  IOSTANDARD LVCMOS33} [get_ports {uart_txd}]
+
+## Configuration
+set_property CFGBVS VCCO [current_design]
+set_property CONFIG_VOLTAGE 3.3 [current_design]
+```
