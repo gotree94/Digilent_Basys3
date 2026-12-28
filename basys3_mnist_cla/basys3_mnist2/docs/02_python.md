@@ -56,11 +56,19 @@
 별도의 가중치 전송 절차가 필요 없습니다. 대신 모델을 바꾸면 HLS 합성부터 다시 해야 합니다.
 
 ## 5. tflite_common.py
+
 - `BUILTIN_REF` : 속도 최적화 커널 대신 기준 커널을 사용해 비교 기준을 고정합니다.
 - TensorFlow 2.20 이상에서는 `tf.lite.Interpreter` 가 곧 LiteRT 로 옮겨진다는 경고가 나옵니다.
   경고이며 `requirements.txt` 의 버전 범위에서는 그대로 사용합니다.
 
 ## 6. C 모델 검증 : `python 04_verify.py`
+
+```
+conda install -c conda-forge m2w64-gcc
+gcc --version
+python 04_verify.py
+```
+
 03 에서 만든 가중치로 C 코드를 빌드해 실행하고, TFLite 출력과 비교합니다.
 **gcc 가 필요합니다.** PowerShell 에서 `gcc --version` 이 동작하는지 먼저 확인하세요.
 (Windows 는 MSYS2 의 MinGW-w64 gcc 를 설치하고 `bin` 폴더를 PATH 에 추가합니다.)
