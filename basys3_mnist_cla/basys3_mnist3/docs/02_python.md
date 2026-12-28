@@ -63,19 +63,7 @@
 ## 6. C 모델 검증 : `python 04_verify.py`
 03 에서 만든 가중치로 C 코드를 빌드해 실행하고, TFLite 출력과 비교합니다.
 **gcc 가 필요합니다.** PowerShell 에서 `gcc --version` 이 동작하는지 먼저 확인하세요.
-
-### Windows 에서 gcc 설치
-`FileNotFoundError: [WinError 2]` 는 gcc 를 찾지 못했다는 뜻입니다.
-
-Anaconda Prompt 에서:
-
-    conda install -c conda-forge m2w64-gcc
-    gcc --version
-
-안 되면 MSYS2 를 사용합니다.
-1. Anaconda Prompt: `winget install MSYS2.MSYS2`
-2. **시작 메뉴의 MSYS2 UCRT64 창**: `pacman -S mingw-w64-ucrt-x86_64-gcc` (pacman 은 이 창에서만 동작)
-3. Anaconda Prompt: `set PATH=C:\msys64\ucrt64\bin;%PATH%` 후 `gcc --version`
+(Windows 는 MSYS2 의 MinGW-w64 gcc 를 설치하고 `bin` 폴더를 PATH 에 추가합니다.)
 
 ### 처리 순서
     load_test_q()  → test_q.bin ──→ mnist_pc(.exe) ──→ c_out.bin ─┐
