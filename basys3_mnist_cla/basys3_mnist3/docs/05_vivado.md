@@ -2,7 +2,7 @@
 
 ## 1. 프로젝트
 1. Create Project → RTL Project, part `xc7a35tcpg236-1` (Basys3 보드 파일 대신 파트 선택을 기준으로 설명)
-2. **Settings → IP → Repository → +** : HLS 의 `impl/ip` 폴더 추가
+2. **Tools → Settings → IP → Repository → +** : HLS 의 `impl/ip` 폴더 추가
 3. **Create Block Design**, 이름 `system`
 
 ## 2. MicroBlaze
