@@ -1,0 +1,12 @@
+name: mnist
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pip
+  - m2w64-gcc
+  - pip:
+      - tensorflow>=2.16,<2.23
+      - numpy
+      - pillow
+      - pyserial

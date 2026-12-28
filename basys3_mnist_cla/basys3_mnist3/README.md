@@ -1,11 +1,12 @@
 # Basys3 MNIST : Python → C → HLS → Vivado → Vitis
 
 MLP(784-32-10) int8 모델을 Basys3의 MicroBlaze + HLS IP 로 실행하는 프로젝트입니다.
-도구: Vivado / Vitis HLS / Vitis 2022.2, Python 3.10~3.12
+도구: Vivado / Vitis HLS / Vitis 2022.2, Windows + Anaconda (Python 3.11)
 
 ## 읽는 순서
 | 문서 | 내용 | 끝나면 확인할 것 |
 |---|---|---|
+| docs/00_setup_windows.md | Anaconda 환경, Xilinx 2022.2 | (mnist) 환경에서 gcc 동작 |
 | docs/01_overview.md | 전체 흐름, 양자화 원리 | 왜 이 순서인지 이해 |
 | docs/02_python.md | 학습, TFLite 변환, 가중치 추출 | src/model_weights.h 생성 |
 | docs/03_c_model.md | 정수 C 기준 모델 | 10,000장 불일치 0 |
@@ -36,3 +37,4 @@ MLP(784-32-10) int8 모델을 Basys3의 MicroBlaze + HLS IP 로 실행하는 프
 - main_mb.c: 인식 숫자를 7세그먼트에 표시
 - vivado/basys3_sevenseg.xdc 추가
 - 문서 02, 04, 05, 06, 07 보완 (Python 04·05 설명, gcc 설치, HLS 파일 구성, 7세그, XPAR 정의)
+- environment.yml, docs/00_setup_windows.md 추가 (Anaconda + Xilinx 2022.2)
