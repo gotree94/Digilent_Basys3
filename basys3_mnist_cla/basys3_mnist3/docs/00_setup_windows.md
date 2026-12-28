@@ -19,6 +19,20 @@ Xilinx 도구에도 자체 Python 과 컴파일러가 있으므로 같은 창에
 `(base)` 대신 `(mnist)` 가 보이면 됩니다. 기존 base 환경은 바뀌지 않습니다.
 다음부터는 `conda activate mnist` 만 실행합니다.
 
+* m2w64-gcc가 안 잡히면(defaults에서 못 찾는 경우) 환경을 나눠서 만들 수 있습니다:
+```
+conda create -n mnist python=3.11 pip m2w64-gcc -c defaults
+```
+
+```
+conda activate mnist
+```
+
+```
+pip install "tensorflow>=2.16,<2.23" numpy pillow pyserial
+```
+
+
 ## 3. Python 실행
     cd python
     python 01_train.py
