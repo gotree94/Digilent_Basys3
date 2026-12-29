@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="420" viewBox="0 0 900 420">
+<rect width="900" height="420" fill="white"/>
+<g font-family="sans-serif" text-anchor="middle" fill="#183153">
+<text x="450" y="35" font-size="24" font-weight="bold">MNIST INT8 Inference Pipeline</text>
+<rect x="30" y="75" width="170" height="100" rx="10" fill="#e2e8f0" stroke="#64748b"/>
+<text x="115" y="105">Input image</text><text x="115" y="130">28 × 28 = 784</text><text x="115" y="155">INT8</text>
+<rect x="250" y="75" width="170" height="100" rx="10" fill="#dbeafe" stroke="#2563eb"/>
+<text x="335" y="105">Layer 1</text><text x="335" y="130">784 → 32</text><text x="335" y="155">MAC + ReLU</text>
+<rect x="470" y="75" width="170" height="100" rx="10" fill="#dcfce7" stroke="#16a34a"/>
+<text x="555" y="105">Layer 2</text><text x="555" y="130">32 → 10</text><text x="555" y="155">MAC, no ReLU</text>
+<rect x="690" y="75" width="180" height="100" rx="10" fill="#ede9fe" stroke="#7c3aed"/>
+<text x="780" y="105">Output logits</text><text x="780" y="130">10 × INT8</text><text x="780" y="155">argmax → 0–9</text>
+<g stroke="#334155" stroke-width="2" fill="none"><path d="M200 125 H240"/><path d="M420 125 H460"/><path d="M640 125 H680"/></g>
+<g fill="#334155"><path d="M240 125 l-8 -5 v10z"/><path d="M460 125 l-8 -5 v10z"/><path d="M680 125 l-8 -5 v10z"/></g>
+<text x="335" y="215">25,088 MAC</text><text x="555" y="215">320 MAC</text>
+<text x="450" y="260" font-size="19">Requantization: y = (acc × M + rounding) &gt;&gt; (31 − shift)</text>
+<text x="450" y="300">Layer 1: clamp(y + OUT1_ZP, OUT1_ZP, 127)</text>
+<text x="450" y="335">Layer 2: clamp(y + OUT2_ZP, −128, 127)</text>
+<text x="450" y="385" font-weight="bold">Total MAC: 25,408</text></g></svg>
