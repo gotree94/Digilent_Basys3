@@ -6,6 +6,8 @@ MNIST 손글씨 숫자 인식을 위한 INT8 양자화 신경망 추론 코드�
 
 ![](08_mnist_core_code-001.png)
 
+![](08_mnist_core_code-002.png)
+
 ## 1. 이 파일의 역할
 28x28 손글씨 영상(int8 784개)을 받아 숫자 0~9의 점수 10개를 계산합니다.
 정수 연산만 사용하며 PC, Vitis HLS, MicroBlaze 에서 **같은 파일**을 씁니다.
