@@ -382,3 +382,19 @@ I0000 00:00:1798511382.161779   10864 port.cc:153] oneDNN custom operations are 
 - `show` : 보낸 영상을 문자로 표시해 눈으로 확인
 
 직접 쓴 글씨(`mnist` 환경의 `python` 폴더에서): `python 05_uart_send.py COM5 --image my_digit.png`
+
+![](preview.png)<br>
+![](digit_0.png)<br>
+![](digit_1.png)<br>
+![](digit_2.png)<br>
+![](digit_3.png)<br>
+![](digit_4.png)<br>
+![](digit_5.png)<br>
+![](digit_6.png)<br>
+![](digit_7.png)<br>
+![](digit_8.png)<br>
+![](digit_9.png)<br>
+
+
+
+
