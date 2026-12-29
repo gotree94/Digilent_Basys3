@@ -1,5 +1,9 @@
 # mnist_core.c 코드 설명
 
+MNIST 손글씨 숫자 인식을 위한 INT8 양자화 신경망 추론 코드입니다.
+
+28×28 크기의 손글씨 이미지를 입력받아 두 개의 완전연결층(Fully Connected Layer)을 거쳐 숫자 0~9 중 하나를 판별합니다. Vitis HLS를 이용하여 FPGA 하드웨어로 변환할 수 있도록 작성된 구조입니다.
+
 ![](08_mnist_core_code-001.png)
 
 ## 1. 이 파일의 역할
