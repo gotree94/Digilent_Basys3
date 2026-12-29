@@ -49,7 +49,7 @@
 <br>
 
 
-##VGA Pattern
+## VGA Pattern
 
 ```verilog
 module vga_colorbar_top(
@@ -221,6 +221,8 @@ module colorbar_generator(
    
 endmodule
 ```
+
+## Basys3 XDC
 
 ```
 ## This file is a general .xdc for the Basys3 rev B board
