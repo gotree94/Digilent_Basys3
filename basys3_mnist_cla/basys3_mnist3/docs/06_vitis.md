@@ -217,6 +217,164 @@ I0000 00:00:1798510894.589111     388 port.cc:153] oneDNN custom operations are 
 - 가속비 = sw_cyc / hw_cyc. hw_cyc 에는 영상 쓰기 시간이 포함됩니다.
 - 같은 최적화 옵션에서 비교해야 의미가 있습니다.
 
+```
+(mnist) C:\Users\user\Desktop\basys3_mnist3\python>python 05_uart_send.py COM5 --index 0 --count 10
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798511379.955665   10864 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798511382.161779   10864 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+
+
+
+
+      %@@@@@########*:
+            : :::: @@=
+                  @@-
+                :@@:
+                %@:
+              :@@:
+             #@%.
+           .%@=
+          :@@@:
+          =@%
+[0] 정답=7 보드 응답: sw=7 hw=7 match=1 sw_cyc=1049360 hw_cyc=45018
+
+
+         *@@@@@@%.
+       :@@%.   %@+
+        .     %@@:
+            :@@@:
+           *@@*
+          #@@+
+         #@@+
+        @@@
+        @@@@@@@@*+*@@@@@@@=
+         ====*@@@*==.
+
+
+[1] 정답=2 보드 응답: sw=2 hw=2 match=1 sw_cyc=1049368 hw_cyc=45018
+
+
+                .@=
+                +@
+               -@:
+              .@%
+              +@-
+             =@*
+             @%
+            +@+
+           :@@:
+           %@=
+
+
+[2] 정답=1 보드 응답: sw=1 hw=1 match=1 sw_cyc=1049352 hw_cyc=45018
+
+
+             +@#.
+            #@@@=
+          @@@@@@@@%.
+        :%@@@@+-:+@@=
+       .@@@#      =@@@.
+       .@@        .#@@*
+       %@@       :@@@%.
+       %@@     #%@@@#
+       =@@@@@@@@@@@+
+        :+@@@@@@=
+
+
+[3] 정답=0 보드 응답: sw=0 hw=0 match=1 sw_cyc=1049357 hw_cyc=45018
+
+
+
+          =@       +*
+         :@+       =@
+        *@:        @@
+       *@=       .@@:
+       @*        *@*
+       *@#----+*#@@=
+         .----  *@@
+                +@@
+                +@@
+                *:
+
+[4] 정답=4 보드 응답: sw=4 hw=4 match=1 sw_cyc=1049357 hw_cyc=45018
+
+
+
+                %@@
+               #@@:
+              +@@#
+             :@@@
+             *@@.
+            -@@*
+           .@@%
+           =@@
+           %@#
+           .*=
+
+[5] 정답=1 보드 응답: sw=1 hw=1 match=1 sw_cyc=1049354 hw_cyc=45018
+
+
+
+         @@*         %@.
+       :@@         .@*
+      *@#         =@*
+      *@@#*::::+#@@*
+        :+@@+++.@@*
+               *@:
+              *@*
+             =@@
+             %@*-#*
+             :#+
+
+[6] 정답=4 보드 응답: sw=4 hw=4 match=1 sw_cyc=1049359 hw_cyc=45018
+
+
+
+            +#
+         .@@@@*
+        .@@%#@@@@
+        -@-   #@@#
+        -@%.-*@@@@.
+         :@@@+  +@%.
+                 -@%
+                  .@@.
+                    %@.
+                     #@.
+
+[7] 정답=9 보드 응답: sw=9 hw=9 match=1 sw_cyc=1049361 hw_cyc=45018
+
+
+                  ... +-.
+            .+@@@@@@@@@@@
+         +: :@%@*=:
+       *@+
+     -@%.
+     @@@=.
+     +@@@@@@@@@@@@*
+         ::#@@@@@@@*
+           .@@@#@@@+
+             #@@%+
+
+
+[8] 정답=5 보드 응답: sw=5 hw=5 match=1 sw_cyc=1049363 hw_cyc=45018
+
+
+
+
+           .+@@@@@@@%+
+        +@@@#+   #.#@%@
+      :@@%:     .=%@@@*
+       *@@@@@@@@@@@@*
+              *@@@-
+            -@@@%
+           +@@@:
+          %@@%
+         %@@+
+         =@=
+[9] 정답=9 보드 응답: sw=9 hw=9 match=1 sw_cyc=1049361 hw_cyc=45018
+```
+
 ## 5. 05_uart_send.py 설명
 - `load_png` : 흰 바탕이면 반전 → 글자만 잘라 20x20 이내로 줄임 → 28x28 중앙 배치.
   MNIST 학습 데이터와 형식을 맞추지 않으면 정확도가 크게 떨어집니다.
