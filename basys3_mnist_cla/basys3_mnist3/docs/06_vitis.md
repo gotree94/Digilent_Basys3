@@ -49,6 +49,165 @@ Address Editor 의 주소가 다르면 `SEG_BASE` 를 고치세요.
 예상 형식: `[0] 정답=7 보드 응답: sw=7 sw_cyc=...`
 (`MNIST ready` 를 못 봐도 05 는 동작합니다.)
 
+```
+실행 결과 로그
+(mnist) C:\Users\user\Desktop\basys3_mnist3\python>python 05_uart_send.py COM5 --index 0 --count 10
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798510892.362398     388 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798510894.589111     388 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+
+
+
+
+      %@@@@@########*:
+            : :::: @@=
+                  @@-
+                :@@:
+                %@:
+              :@@:
+             #@%.
+           .%@=
+          :@@@:
+          =@%
+[0] 정답=7 보드 응답: sw=7 sw_cyc=1049360
+
+
+         *@@@@@@%.
+       :@@%.   %@+
+        .     %@@:
+            :@@@:
+           *@@*
+          #@@+
+         #@@+
+        @@@
+        @@@@@@@@*+*@@@@@@@=
+         ====*@@@*==.
+
+
+[1] 정답=2 보드 응답: sw=2 sw_cyc=1049368
+
+
+                .@=
+                +@
+               -@:
+              .@%
+              +@-
+             =@*
+             @%
+            +@+
+           :@@:
+           %@=
+
+
+[2] 정답=1 보드 응답: sw=1 sw_cyc=1049352
+
+
+             +@#.
+            #@@@=
+          @@@@@@@@%.
+        :%@@@@+-:+@@=
+       .@@@#      =@@@.
+       .@@        .#@@*
+       %@@       :@@@%.
+       %@@     #%@@@#
+       =@@@@@@@@@@@+
+        :+@@@@@@=
+
+
+[3] 정답=0 보드 응답: sw=0 sw_cyc=1049357
+
+
+
+          =@       +*
+         :@+       =@
+        *@:        @@
+       *@=       .@@:
+       @*        *@*
+       *@#----+*#@@=
+         .----  *@@
+                +@@
+                +@@
+                *:
+
+[4] 정답=4 보드 응답: sw=4 sw_cyc=1049357
+
+
+
+                %@@
+               #@@:
+              +@@#
+             :@@@
+             *@@.
+            -@@*
+           .@@%
+           =@@
+           %@#
+           .*=
+
+[5] 정답=1 보드 응답: sw=1 sw_cyc=1049354
+
+
+
+         @@*         %@.
+       :@@         .@*
+      *@#         =@*
+      *@@#*::::+#@@*
+        :+@@+++.@@*
+               *@:
+              *@*
+             =@@
+             %@*-#*
+             :#+
+
+[6] 정답=4 보드 응답: sw=4 sw_cyc=1049359
+
+
+
+            +#
+         .@@@@*
+        .@@%#@@@@
+        -@-   #@@#
+        -@%.-*@@@@.
+         :@@@+  +@%.
+                 -@%
+                  .@@.
+                    %@.
+                     #@.
+
+[7] 정답=9 보드 응답: sw=9 sw_cyc=1049361
+
+
+                  ... +-.
+            .+@@@@@@@@@@@
+         +: :@%@*=:
+       *@+
+     -@%.
+     @@@=.
+     +@@@@@@@@@@@@*
+         ::#@@@@@@@*
+           .@@@#@@@+
+             #@@%+
+
+
+[8] 정답=5 보드 응답: sw=5 sw_cyc=1049363
+
+
+
+
+           .+@@@@@@@%+
+        +@@@#+   #.#@%@
+      :@@%:     .=%@@@*
+       *@@@@@@@@@@@@*
+              *@@@-
+            -@@@%
+           +@@@:
+          %@@%
+         %@@+
+         =@=
+[9] 정답=9 보드 응답: sw=9 sw_cyc=1049361
+```
+
 ## 4. 2차 실행 : HW IP (`USE_HW_IP 1`)
 값을 1 로 바꾸고 다시 빌드·실행합니다. 확인할 것:
 
